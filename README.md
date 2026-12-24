@@ -1,4 +1,4 @@
-# CR Rao Archive
+# College Archive
 
 A college study-material archive intended to preserve and provide access to academic material and institutional records. The project is intended to be published on Git as a long-term reference and portfolio project.
 
