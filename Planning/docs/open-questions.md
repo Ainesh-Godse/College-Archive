@@ -1,6 +1,6 @@
 # Open Questions
 
-Source: `Planning/college_archive_architecture_summary.txt` plus unresolved/deferred items from the open-question review. Resolved questions are recorded in [docs/decisions.md](decisions.md).
+Source: `Planning/college_archive_architecture_summary.txt` plus unresolved/deferred items from the open-question review. Resolved questions are recorded in [decisions.md](decisions.md).
 
 ## Deferred: authentication and sessions
 

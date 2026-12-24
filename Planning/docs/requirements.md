@@ -1,6 +1,6 @@
 # Requirements and Invariants
 
-Source: `Planning/college_archive_architecture_summary.txt`, as amended by decisions recorded in [docs/decisions.md](decisions.md). Implementation and technology choices are not implied.
+Source: `Planning/college_archive_architecture_summary.txt`, as amended by decisions recorded in [decisions.md](decisions.md). Implementation and technology choices are not implied.
 
 ## Core invariants (current)
 

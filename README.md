@@ -4,11 +4,11 @@ A distributable college study-material archive intended to preserve and provide 
 
 ## Status
 
-Requirements and responsibilities have been reviewed and documented. Architecture rules for metadata, File Index, physical storage, versioning, validation, administration, resource protection, and module responsibilities are recorded in [docs/decisions.md](docs/decisions.md). Authentication/session handling and selected operational details remain deferred; see [docs/open-questions.md](docs/open-questions.md).
+Requirements and responsibilities have been reviewed and documented. Architecture rules for metadata, File Index, physical storage, versioning, validation, administration, resource protection, and module responsibilities are recorded in [Planning/docs/decisions.md](Planning/docs/decisions.md). Authentication/session handling and selected operational details remain deferred; see [Planning/docs/open-questions.md](Planning/docs/open-questions.md).
 
 No implementation or technology choices have been made yet: language/runtime, framework, database/serialization, and storage backend remain undecided. This repository contains documentation only.
 
-`Planning/college_archive_architecture_summary.txt` is the original source context and predates later amendments recorded in `docs/`.
+`Planning/college_archive_architecture_summary.txt` is the original source context and predates later amendments recorded in `Planning/docs/`.
 
 ## Scope and deployment
 
@@ -190,7 +190,7 @@ Allowed formats are a deployment-configured allowlist. If unset/empty, uploads a
 
 Duplicate detection: reject an upload only when its bytes exactly match the target logical document's current file. Identical bytes under different logical documents are allowed.
 
-Writes use temporary staging and an atomic single-writer commit across storage, metadata ledger, and File Index. The storage object is written first to a unique address; metadata and index changes then become visible as one unit. Failure/interruption semantics and recovery details remain open (see `docs/open-questions.md`).
+Writes use temporary staging and an atomic single-writer commit across storage, metadata ledger, and File Index. The storage object is written first to a unique address; metadata and index changes then become visible as one unit. Failure/interruption semantics and recovery details remain open (see `Planning/docs/open-questions.md`).
 
 ## Authentication and sessions
 
@@ -250,10 +250,10 @@ Writes reach Storage, Metadata Ledger, and File Index only through Commit/Recove
 
 ## Repository guide
 
-- `Planning/` — original planning material: architecture summary and diagrams; historical source context predating later decisions.
-- [docs/requirements.md](docs/requirements.md) — amended requirements, invariants, and design guardrails.
-- [docs/decisions.md](docs/decisions.md) — adopted decisions, amendments, and suggestions not adopted.
-- [docs/open-questions.md](docs/open-questions.md) — deferred and unresolved questions.
+- `Planning/` — original planning material (architecture summary and diagrams, historical source context predating later decisions), with current planning/decision docs under `Planning/docs/`.
+- [Planning/docs/requirements.md](Planning/docs/requirements.md) — amended requirements, invariants, and design guardrails.
+- [Planning/docs/decisions.md](Planning/docs/decisions.md) — adopted decisions, amendments, and suggestions not adopted.
+- [Planning/docs/open-questions.md](Planning/docs/open-questions.md) — deferred and unresolved questions.
 
 ### Next architectural step
 
@@ -266,4 +266,4 @@ Continue from requirements and invariants. For each requirement:
 5. Define interfaces and failure behaviour.
 6. Only then select implementation approaches and technologies.
 
-Do not choose a framework, database, or storage product before the relevant responsibilities and interfaces have been sufficiently defined. Resolve the deferred items in `docs/open-questions.md` before freezing module interfaces.
+Do not choose a framework, database, or storage product before the relevant responsibilities and interfaces have been sufficiently defined. Resolve the deferred items in `Planning/docs/open-questions.md` before freezing module interfaces.
