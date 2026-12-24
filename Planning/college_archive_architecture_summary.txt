@@ -1,0 +1,317 @@
+COLLEGE STUDY-MATERIAL ARCHIVE ARCHITECTURE AND REQUIREMENTS SUMMARY
+=====================================
+
+1. PROJECT CONTEXT
+
+Purpose A college study-material archive intended to preserve and
+provide access to academic material and institutional records. The
+project is also intended to be published on Git as a long-term reference
+and portfolio project.
+
+Institutional scale - Fewer than 500 people, including students and
+faculty. - One department: CSE. - Four specialisations: CSE, CSE DS, CSE
+AI&ML, and CSAM. - Four-year course structure. - Core study material has
+remained largely unchanged for approximately four years. - Frequent
+changes mainly concern emails, notices, circulars, timetables,
+schedules, and similar institutional records.
+
+Existing material and constraints - Some archived data already exists. -
+Ceremonial photographs are handled separately through Google Photos. -
+Photographs of notes are converted to PDFs before upload. - There is no
+personal project budget; time and learning are available. - Server
+hardware may require faculty or college support and could be a project
+bottleneck.
+
+2. DESIGN PROCESS
+
+The agreed design order is:
+
+Requirements -> Responsibilities -> Modules / subsystems ->
+Communication / interfaces -> Implementation -> Technology choices
+
+Begin with what the archive must guarantee and what each part of the
+system is responsible for. Modules and technologies should follow from
+those responsibilities.
+
+Diagrams represent backend responsibilities and interactions. Labels
+such as “Read”, “Write”, and “Explore” describe operations or
+interfaces, not necessarily frontend pages, screens, or buttons.
+
+3. LOGICAL DOCUMENT TAXONOMY
+
+The agreed logical hierarchy is:
+
+/ |-> Notices | |-> Academics |-> Specialisation |-> Year |-> Semester
+|-> Subject |-> Notes |-> PYQs |-> Assignments |-> Lab |-> Other subject
+material
+
+Specialisations: - CSE - CSE DS - CSE AI&ML - CSAM
+
+Classification rules - Notices are a direct child of the root. -
+College-wide circulars and notices are classified by publication year,
+not by academic year or programme. - Academic material is classified by
+specialisation, year, semester, and subject. - Subject-specific material
+is grouped under its subject.
+
+This is the logical browsing/display taxonomy. The physical storage
+layout has not been decided and does not have to mirror this hierarchy.
+
+4. TIMETABLES, CALENDARS, AND SCHEDULES
+
+Three distinct document categories have been identified.
+
+4.1 Academic timetable / calendar - One document for the entire college,
+covering all branches and years. - Published once per academic year. -
+Contains the academic year’s start and end, examinations, major
+holidays, and related information. - May be revised multiple times
+before a final version is issued.
+
+4.2 Normal timetable - One timetable per specialisation. - Published
+twice yearly, when a semester starts. - Applies to that particular
+semester. - May be revised multiple times before a final version is
+issued. - Not reusable across years because faculty availability
+changes.
+
+4.3 Schedules - Includes examination timetables and similar schedules. -
+Published before the relevant examinations or events. - May change
+relatively little during their validity period. - Revisions should still
+be preserved.
+
+“Academic Calendar” was suggested as an alternative label for “Academic
+Timetable”, but this has not been explicitly adopted.
+
+5. DOCUMENT REVISION POLICIES
+
+Current understanding:
+
+Notes - Little revision history is currently considered necessary.
+
+References - Little revision history is currently considered necessary.
+
+Previous-year question papers (PYQs) - Strict revision history and
+journaling records are required.
+
+Assignments - Strict revision history and journaling records are
+required.
+
+Lab material - Handled externally by the MoU university. - The archive
+maintainer does not know the revision frequency, nature of substantive
+changes, or external process. - Do not invent a policy in advance. Keep
+the system adaptable and record what actually arrives.
+
+Academic calendars, normal timetables, examination schedules, and
+circulars - Revisions are to be preserved because these are important
+historical institutional records.
+
+General invariant - Existing files must not be silently overwritten. -
+An update should create a new version rather than erase the previous
+one. - Exact retention rules and implementation details remain
+unresolved.
+
+6. AUTHENTICATION, IDENTITY, AND SESSIONS
+
+College email formats - Students: [rollnumber]@[institutename].res.in
+The roll number follows a recognisable pattern. - Staff:
+[facultyname]@[collegename].res.in Staff names do not follow the student
+roll-number pattern and may contain periods between names. -
+Administrative email example: academics@[collegename].res.in
+
+Account model - There is no application sign-up process. Users already
+have college-issued email accounts. - The authentication mechanism has
+not been decided. - College single sign-on (SSO) may be possible;
+otherwise, email OTP or a magic link has been suggested, but neither has
+been accepted. - Access to SSO or email-sending infrastructure is not
+yet known. - Email syntax may help distinguish student and staff account
+patterns, but it should not be treated as an infallible role authority.
+
+User categories and needs - Students are consumers: they authenticate,
+browse, search, and download. - Students do not require persistent
+application profiles. - Staff and class representatives may have upload
+permissions. - Persistent contributor identity and attribution should be
+associated with upload and journal records.
+
+Session handling - Every authenticated user receives a session. - A
+session ID is mandatory and is stored temporarily. - The system tracks
+session validity and expiry. - The session mechanism also supports
+determining how many users are online, which can inform operational and
+power planning on busy days. - Prefer deriving the online-user count
+from valid active sessions rather than maintaining a separate counter
+that can become inconsistent.
+
+Keep these responsibilities distinct:
+
+Authentication Proves who the user is, for example by verifying control
+of a college-issued email account.
+
+Session Manager Determines whether the current request is associated
+with a valid, unexpired session.
+
+Authorization Determines whether the authenticated principal may perform
+the requested operation.
+
+7. ADMINISTRATION AND TRUST BOUNDARY
+
+Current administrative model - Only the administrator can delete. - The
+administrator is not authenticated through the application. -
+Administrative work is performed through the terminal on the machine
+hosting the archive, such as a college server. - The assumption is that
+the college server and operating system provide stronger administrator
+authentication than an application-level system the project maintainer
+would implement. - The operating system authenticates operators through
+mechanisms such as local accounts, SSH, console access, and sudo.
+
+Application boundary - The normal application does not have a web-admin
+account or web-admin workflow. - The system administrator is an OS-level
+operator, separate from ordinary application users. - Archive-specific
+command-line maintenance tools may be useful. They can preserve
+consistency, journaling, and index integrity better than direct manual
+modification of underlying files. - The exact deletion workflow has not
+yet been specified.
+
+Identity and storage interface - Application users are represented as
+generic User principals. - User identity and permissions are checked
+before storage operations. - The filesystem/storage interface is
+operation-oriented; it does not need to distinguish whether a write
+originated from a student, faculty member, or another permitted user. -
+Access control belongs upstream of the storage interface.
+
+8. FILE INDEX, METADATA, AND STORAGE
+
+File Index - “File Index” is the chosen name and should be retained. -
+It is the authoritative final reference required to locate the actual
+stored file. - It contains entries/references and the address of the
+actual file. - It is not merely a search index or a list of filenames.
+
+Metadata - Metadata is required to use the index and may include, among
+other things, a checksum. - The user considers document metadata part of
+the storage structure. - The exact metadata schema and physical
+arrangement have not been settled.
+
+Storage - Storage holds the actual file bytes. - The physical storage
+layout has not been decided. - The physical layout does not have to
+mirror the logical browsing taxonomy. - Content-addressed or opaque
+object storage has been discussed as a possibility, not as an adopted
+decision.
+
+Conceptual read path Request -> Authentication / session validation ->
+Authorization -> Identify the requested logical document -> Use metadata
+as required -> File Index resolves the actual storage address -> Storage
+returns the file bytes
+
+The precise module boundaries and interfaces remain open.
+
+9. UPLOAD AND INGESTION
+
+Elements already discussed in the upload flow - Role Handler - Files
+In - Role Decision - Student branch: read-only - Faculty branch:
+read/write, subject to final permission rules - New document versus
+update - Update path retrieves relevant metadata - Temporary file
+staging area - File Index - Permanent storage
+
+Potential validation steps suggested, but not yet confirmed -
+File-format validation. - Filename and metadata validation. - Checksum
+calculation. - Duplicate detection. - Other integrity checks before
+permanent storage.
+
+General upload invariants - Temporary staging is used before permanent
+storage. - Existing documents should not be silently overwritten. -
+Updates should create new versions. - Uploads need contributor
+attribution. - Validation and index updates must not leave inconsistent
+or orphaned records if an operation fails.
+
+10. STORAGE ABUSE, ACCIDENTS, AND MAINTENANCE
+
+A specific concern is an accidental or malicious operation that creates
+a large number of empty files. Even when byte capacity is not exhausted,
+this can consume filesystem inodes and make storage unusable or
+difficult to maintain.
+
+This concern is relevant because application users may share a service
+account or common storage execution identity. The filesystem may not
+automatically know which individual application user initiated each
+write.
+
+Possible protections discussed (not yet designed or selected) -
+Application-level request limits. - Rate limiting. - Quotas or other
+resource limits. - Staging-area cleanup. - Inode and storage-capacity
+monitoring. - Operational maintenance procedures.
+
+The concrete protection model remains unresolved.
+
+11. REQUIREMENTS AND INVARIANTS TO CARRY FORWARD
+
+1.  Files must not be silently overwritten.
+
+2.  Updates must preserve previous versions where revision history is
+    required.
+
+3.  Uploads must be attributable to a contributor.
+
+4.  Files must be retrievable through the logical archive structure.
+
+5.  File retrieval must resolve to the correct physical object through
+    the File Index.
+
+6.  File integrity should be verifiable using suitable metadata, such as
+    checksums.
+
+7.  Unauthorized operations must be prevented before reaching storage.
+
+8.  Administrative deletion must remain restricted to the OS-level
+    administrator.
+
+9.  Failed operations must not leave the archive’s data, metadata, and
+    File Index inconsistent.
+
+10. Storage abuse and human error must be detectable and recoverable.
+
+11. The design must accommodate externally supplied material whose
+    revision process is unknown.
+
+12. The logical taxonomy and physical storage layout should remain
+    distinct unless a concrete requirement justifies coupling them.
+
+13. DECISIONS, PROPOSALS, AND OPEN QUESTIONS
+
+Decisions or explicit project choices - The logical taxonomy rooted at
+Notices and Academics. - The four specialisations and four-year academic
+structure. - Notices are classified by publication year. - The
+distinction between academic timetable/calendar, normal timetable, and
+schedules. - No application sign-up; users already have college-issued
+email accounts. - Students do not need persistent profiles. - Every
+authenticated user receives a session ID. - The session mechanism
+supports session validity and online-user counts. - The administrator
+operates outside the application through the host OS. - The name “File
+Index” is retained for the authoritative storage-address mapping. -
+Existing files must not be silently overwritten.
+
+Suggestions discussed but not adopted - College SSO, email OTP, or
+magic-link authentication. - Content-addressed or opaque object
+storage. - Specific validation steps such as duplicate detection. -
+Specific storage-abuse protections such as quotas and rate limits. -
+Archive-specific command-line maintenance tools.
+
+Open questions - Which authentication mechanism is available and
+appropriate? - What are the exact roles and permissions for staff and
+class representatives? - What metadata fields are required, and how are
+they physically stored? - What is the File Index schema and update
+protocol? - What physical storage layout should be used? - What are the
+exact versioning and retention rules for each document type? - How
+should uploads, validation, index updates, and version creation behave
+when a step fails? - What resource limits and monitoring are appropriate
+for the server? - What server hardware and institutional support will be
+available? - What maintenance and recovery procedures are required?
+
+13. NEXT ARCHITECTURAL STEP
+
+Continue from requirements and invariants. For each requirement:
+
+1.  Identify the responsibility needed to satisfy it.
+2.  Define the inputs, outputs, and guarantees of that responsibility.
+3.  Identify which responsibilities need to communicate.
+4.  Derive module boundaries from those responsibilities.
+5.  Define interfaces and failure behaviour.
+6.  Only then select implementation approaches and technologies.
+
+Do not choose a framework, database, or storage product before the
+relevant responsibilities and interfaces have been sufficiently defined.
