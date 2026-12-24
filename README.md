@@ -1,12 +1,24 @@
 # College Archive
 
-A college study-material archive intended to preserve and provide access to academic material and institutional records. The project is intended to be published on Git as a long-term reference and portfolio project.
+A distributable college study-material archive intended to preserve and provide access to academic material and institutional records. It is intended for publication on Git as a long-term reference and portfolio project.
 
 ## Status
 
-The project is in the requirements and responsibilities definition phase. Per the architecture summary, frameworks, databases, storage products, and physical storage layout must not be selected until the relevant responsibilities and interfaces have been sufficiently defined. This repository currently contains documentation only; no implementation or technology choices have been made.
+Requirements and responsibilities have been reviewed and documented. Architecture rules for metadata, File Index, physical storage, versioning, validation, administration, resource protection, and module responsibilities are recorded in [docs/decisions.md](docs/decisions.md). Authentication/session handling and selected operational details remain deferred; see [docs/open-questions.md](docs/open-questions.md).
 
-## Institutional context
+No implementation or technology choices have been made yet: language/runtime, framework, database/serialization, and storage backend remain undecided. This repository contains documentation only.
+
+`Planning/college_archive_architecture_summary.txt` is the original source context and predates later amendments recorded in `docs/`.
+
+## Scope and deployment
+
+- **Domain:** the college-archive domain model — taxonomy/classification fields and roles — remains as previously decided.
+- **Distribution:** the software is distributable and not tied to one college deployment. Infrastructure and deployment constraints are editable configuration.
+- **Deployment configuration:** includes storage root, allowed media types, coalescing thresholds per logical file type, upload/resource limits, per-principal quotas, monitoring thresholds, alert webhooks/SMTP settings, and backup/export settings. The full configuration schema remains to be specified.
+- **No numeric defaults:** numeric limits and thresholds do not have hard-coded defaults; required unset settings cause affected operations to fail closed with a clear configuration error.
+- **Administration:** the deployer is the OS-level administrator, controls the host and archive CLI, and decides who has OS-level operator access. The archive provides no application admin account or web-admin workflow.
+
+## Original deployment context
 
 - Fewer than 500 people, including students and faculty.
 - One department: CSE.
@@ -18,7 +30,6 @@ The project is in the requirements and responsibilities definition phase. Per th
 - Ceremonial photographs are handled separately through Google Photos.
 - Photographs of notes are converted to PDFs before upload.
 - There is no personal project budget; time and learning are available.
-- Server hardware may require faculty or college support and could be a project bottleneck.
 
 ## Design process
 
@@ -32,6 +43,27 @@ The agreed design order is:
 6. Technology choices
 
 Diagrams in `Planning/` represent backend responsibilities and interactions. Labels such as "Read", "Write", and "Explore" describe operations or interfaces, not necessarily frontend pages, screens, or buttons.
+
+## Roles and authorization
+
+| Category | Student | Class Representative | Staff | OS-level operator (CLI) |
+|---|---|---|---|---|
+| Notices | View | View | View / upload / update | Delete via CLI, maintenance |
+| Academic timetable / calendar | View | View | View / upload / update | Delete via CLI, maintenance |
+| Normal timetable | View | View | View / upload / update | Delete via CLI, maintenance |
+| Schedules | View | View | View / upload / update | Delete via CLI, maintenance |
+| Notes | View | View / upload / update | View / upload / update | Delete via CLI, maintenance |
+| PYQs | View | View / upload / update | View / upload / update | Delete via CLI, maintenance |
+| Assignments | View | View / upload / update | View / upload / update | Delete via CLI, maintenance |
+| Lab | View | View / upload / update | View / upload / update | Delete via CLI, maintenance |
+| Other subject material | View | View / upload / update | View / upload / update | Delete via CLI, maintenance |
+
+- `Student`, `Class Representative`, `Staff` are the application roles. `Staff` includes all college staff, teaching and administrative.
+- `View` covers browse, search, and download. `Update` creates a new version or replaces the current file according to the versioning rules below.
+- Any authorized uploader in a category may update any document in that category. Every version or replacement records the actual contributor.
+- References are stored under `Notes` (`material_type = notes`).
+- Assignment due-date notices are filed under `Notices` by publication year.
+- Explicit deletion is restricted to the OS-level operator through the archive CLI.
 
 ## Logical document taxonomy
 
@@ -50,7 +82,7 @@ Diagrams in `Planning/` represent backend responsibilities and interactions. Lab
                     |-> Other subject material
 ```
 
-Specialisations: CSE, CSE DS, CSE AI&ML, CSAM.
+Specialisations for the original deployment: CSE, CSE DS, CSE AI&ML, CSAM.
 
 Classification rules:
 
@@ -58,128 +90,170 @@ Classification rules:
 - College-wide circulars and notices are classified by publication year, not by academic year or programme.
 - Academic material is classified by specialisation, year, semester, and subject.
 - Subject-specific material is grouped under its subject.
-
-This is the logical browsing/display taxonomy. The physical storage layout has not been decided and does not have to mirror this hierarchy.
+- The logical taxonomy is a browsing/display and metadata model. It is not mirrored by the physical storage layout.
 
 ## Timetables, calendars, and schedules
 
-Three distinct document categories are recognised:
-
 1. **Academic timetable / calendar** — one document for the entire college covering all branches and years; published once per academic year; contains the academic year's start and end, examinations, major holidays, and related information; may be revised multiple times before a final version is issued.
 2. **Normal timetable** — one timetable per specialisation; published twice yearly when a semester starts; applies to that particular semester; may be revised multiple times before a final version is issued; not reusable across years because faculty availability changes.
-3. **Schedules** — includes examination timetables and similar schedules; published before the relevant examinations or events; may change relatively little during their validity period; revisions should still be preserved.
+3. **Schedules** — includes examination timetables and similar schedules; published before the relevant examinations or events; may change relatively little during their validity period; revisions are preserved.
 
-"Academic Calendar" was suggested as an alternative label for "Academic Timetable", but it has not been explicitly adopted.
+These three categories are distinct document categories. "Academic Calendar" as an alternative label for "Academic Timetable" was not adopted.
 
-## Document revision policies
+## Metadata and File Index
 
-Current understanding:
+Common metadata fields for every document version:
 
-- **Notes** — little revision history currently considered necessary.
-- **References** — little revision history currently considered necessary.
-- **Previous-year question papers (PYQs)** — strict revision history and journaling records required.
-- **Assignments** — strict revision history and journaling records required.
-- **Lab material** — handled externally by the MoU university. The archive maintainer does not know the revision frequency, nature of substantive changes, or external process. Do not invent a policy in advance; keep the system adaptable and record what actually arrives.
-- **Academic calendars, normal timetables, examination schedules, and circulars** — revisions are to be preserved because these are important historical institutional records.
+```text
+document_id           stable identity shared across versions
+version_id            identity of this version
+title                 human-readable title
+original_filename
+media_type
+size_bytes
+checksum_algorithm
+checksum_value
+contributor           uploader identity for this version/replacement
+uploaded_at           timestamp
+category              notice | academic_timetable | normal_timetable |
+                      schedule | subject_material
+material_type         notes | pyqs | assignments | lab | other
+                      (required for subject_material only)
+```
 
-General invariant: existing files must not be silently overwritten. An update should create a new version rather than erase the previous one. Exact retention rules and implementation details remain unresolved.
+Classification fields:
 
-## Authentication, identity, and sessions
+| Category | Classification fields |
+|---|---|
+| Notice | `publication_year` |
+| Academic timetable / calendar | `academic_year` |
+| Normal timetable | `specialisation`, `academic_year`, `semester` |
+| Schedule | `specialisation`, `academic_year`, `semester`, `title`, `publication_date` |
+| Subject material | `specialisation`, `year`, `semester`, `subject`, `material_type` |
 
-College email formats:
+`checksum_algorithm` is a stored field; the algorithm is not fixed here.
 
-- Students: `[rollnumber]@[institutename].res.in` — roll number follows a recognisable pattern.
-- Staff: `[facultyname]@[collegename].res.in` — staff names do not follow the student roll-number pattern and may contain periods between names.
-- Administrative email example: `academics@[collegename].res.in`.
+Storage structures:
 
-Account model:
-
-- There is no application sign-up process; users already have college-issued email accounts.
-- The authentication mechanism has not been decided. College SSO may be possible; email OTP or magic links have been suggested but not accepted.
-- Access to SSO or email-sending infrastructure is not yet known.
-- Email syntax may help distinguish student and staff account patterns, but it must not be treated as an infallible role authority.
-- Students are consumers: authenticate, browse, search, and download. They do not require persistent application profiles.
-- Staff and class representatives may have upload permissions. Persistent contributor identity and attribution should be associated with upload and journal records.
-
-Session handling:
-
-- Every authenticated user receives a session.
-- A session ID is mandatory and stored temporarily.
-- The system tracks session validity and expiry.
-- The session mechanism supports determining how many users are online, which can inform operational and power planning on busy days.
-- Prefer deriving the online-user count from valid active sessions rather than maintaining a separate counter that can become inconsistent.
-
-Keep these responsibilities distinct:
-
-- **Authentication** — proves who the user is, for example by verifying control of a college-issued email account.
-- **Session Manager** — determines whether the current request is associated with a valid, unexpired session.
-- **Authorization** — determines whether the authenticated principal may perform the requested operation.
-
-## Administration and trust boundary
-
-- Only the administrator can delete.
-- The administrator is not authenticated through the application.
-- Administrative work is performed through the terminal on the machine hosting the archive, such as a college server.
-- The assumption is that the college server and operating system provide stronger administrator authentication than an application-level system the maintainer would implement. The OS authenticates operators through mechanisms such as local accounts, SSH, console access, and sudo.
-- The normal application does not have a web-admin account or web-admin workflow.
-- Archive-specific command-line maintenance tools may be useful to preserve consistency, journaling, and index integrity better than direct manual modification of underlying files. The exact deletion workflow has not been specified.
-- Application users are represented as generic `User` principals. Identity and permissions are checked before storage operations. The storage interface is operation-oriented and does not need to distinguish whether a write originated from a student, faculty member, or another permitted user. Access control belongs upstream of the storage interface.
-
-## File index, metadata, and storage
-
-- **File Index** — the chosen name, retained. It is the authoritative final reference required to locate the actual stored file. It contains entries/references and the address of the actual file; it is not merely a search index or a list of filenames.
-- **Metadata** — required to use the index and may include a checksum; considered part of the storage structure. Exact schema and physical arrangement are unsettled.
-- **Storage** — holds the actual file bytes. The physical layout has not been decided and does not have to mirror the logical browsing taxonomy. Content-addressed or opaque object storage has been discussed as a possibility, not adopted as a decision.
+- **Metadata ledger** — one ledger holds all document/version metadata and tombstones, stored separately from file bytes. Serialization and backend are selected in the technology phase.
+- **Current version** — derived from the version chain via `previous_version_id`; there is no mutable current-version pointer.
+- **File Index** — minimal authoritative mapping `version_id -> storage_address`, one entry per stored version. It contains no classification metadata, checksum, contributor, or current pointer.
+- **Physical storage**:
+  - `<storage_root>/<document_id>/<version_id>`
+  - `document_id` is an opaque, stable identifier; each logical document has its own directory directly under the storage root.
+  - Version files are named exactly `version_id`; the original filename is retained only in metadata.
+  - `storage_address` is the relative key `<document_id>/<version_id>` under the configured storage root.
 
 Conceptual read path:
 
 ```text
 Request -> Authentication / session validation -> Authorization
-        -> Identify the requested logical document -> Use metadata as required
-        -> File Index resolves the actual storage address -> Storage returns the file bytes
+        -> Metadata lookup / taxonomy query -> resolve version
+        -> File Index resolves storage_address -> Storage returns file bytes
+        -> Verify checksum before returning bytes
 ```
 
-The precise module boundaries and interfaces remain open.
+Checksum verification happens on every download. A mismatch fails the download and records/reports an integrity error. Search covers metadata and taxonomy filters only (`title`, category, specialisation, year, semester, subject, material type, publication year, contributor, timestamps); no full-text content extraction is required.
 
-## Upload and ingestion
+## Versioning and retention
 
-Elements already discussed:
+**Critical documents** — `Notices` (including circulars and assignment due-date notices), `Academic timetable / calendar`, `Normal timetable`, and `Schedules`:
 
-- Role Handler
-- Files In
-- Role Decision
-- Student branch: read-only
-- Faculty branch: read/write, subject to final permission rules
-- New document versus update
-- Update path retrieves relevant metadata
-- Temporary file staging area
-- File Index
-- Permanent storage
+- Versioned.
+- A version's age is fixed from its creation timestamp.
+- Coalescing overwrite is allowed only while `now - created_at < threshold`, with `threshold` configurable per logical file type and default `0` (no coalescing until set).
+- Within the window, an update keeps the same `version_id` and storage address, atomically replaces the file, and updates the version's metadata (checksum, size, media type, `uploaded_at`, contributor). The File Index entry is unchanged. Intermediate bytes are not retained.
+- Outside the window, an update creates a new version with a new `version_id`.
+- Maximum 10 versions per logical document. Creating an 11th prunes the oldest version's file and File Index entry, but keeps its metadata record as a tombstone. Retained versions stay indefinitely.
 
-Potential validation steps suggested but not confirmed: file-format validation, filename and metadata validation, checksum calculation, duplicate detection, and other integrity checks before permanent storage.
+**Study material** — `Notes` (including references), `PYQs`, `Assignments`, `Lab`, `Other`:
 
-General upload invariants:
+- No version history.
+- A replacement creates a new version file named with a new `version_id`, then removes the old version file, its File Index entry, and its metadata record atomically with the new record. No tombstone is kept.
+- Lab material is handled externally by the MoU university in the original context; its external revision process remains unknown. No assumption about that process is invented; the current file is recorded as it arrives.
 
-- Temporary staging is used before permanent storage.
-- Existing documents should not be silently overwritten.
-- Updates should create new versions.
-- Uploads need contributor attribution.
-- Validation and index updates must not leave inconsistent or orphaned records if an operation fails.
+These rules explicitly amend the original general no-overwrite invariant and the earlier strict revision-history requirement for PYQs and assignments.
 
-## Storage abuse, accidents, and maintenance
+## Validation and uploads
 
-A specific concern is an accidental or malicious operation that creates a large number of empty files. Even when byte capacity is not exhausted, this can consume filesystem inodes and make storage unusable or difficult to maintain.
+Core validation before staging is promoted:
 
-This matters because application users may share a service account or common storage execution identity; the filesystem may not automatically know which individual application user initiated each write.
+- Reject zero-byte files.
+- Verify required metadata and classification fields are present and valid.
+- Require a non-empty title.
+- Validate original filename length/control characters.
+- Detect media type from file bytes; ensure it matches the declared type and the configured allowed-media-type list.
+- Compute checksum.
+- Any validation failure rejects the upload with no state change.
 
-Possible protections discussed but not designed or selected: application-level request limits, rate limiting, quotas or other resource limits, staging-area cleanup, inode and storage-capacity monitoring, and operational maintenance procedures. The concrete protection model remains unresolved.
+Allowed formats are a deployment-configured allowlist. If unset/empty, uploads are rejected until configured.
+
+Duplicate detection: reject an upload only when its bytes exactly match the target logical document's current file. Identical bytes under different logical documents are allowed.
+
+Writes use temporary staging and an atomic single-writer commit across storage, metadata ledger, and File Index. The storage object is written first to a unique address; metadata and index changes then become visible as one unit. Failure/interruption semantics and recovery details remain open (see `docs/open-questions.md`).
+
+## Authentication and sessions
+
+Authentication and session handling are deliberately set aside for now. Retained context from the original summary:
+
+- There is no application sign-up; users already have college-issued email accounts.
+- The authentication mechanism is undecided; college SSO, email OTP, and magic links have been discussed but not adopted, and access to SSO/email infrastructure is unknown.
+- Email syntax must not be treated as an infallible role authority.
+- Students do not require persistent application profiles; contributor identity and attribution are associated with upload/version records.
+- Every authenticated user receives a session with a mandatory, temporarily stored session ID; the system tracks validity/expiry and derives online-user count from valid active sessions rather than a separate counter.
+
+Keep these responsibilities distinct: **Authentication** proves identity; **Session Manager** validates request session state; **Authorization** checks the permission matrix above.
+
+## Administration, maintenance, and backup
+
+- Administrators use an archive-specific CLI tool run from the terminal by the OS-level operator. The tool acquires the single-writer lock and keeps storage, metadata ledger, and File Index consistent. Direct manual editing of archive data is not the supported workflow.
+- Administrative deletion is whole-document only: remove all version files and the document directory, remove File Index entries, and mark metadata records as deleted tombstones. `document_id` is never reused.
+- Maintenance is report-first: verification reports consistency across storage/metadata/File Index, checks sums, and reports orphans, missing objects, mismatches, and stale staging; automated recovery options are exposed through the CLI after reporting. Exact CLI commands and recovery details remain deferred.
+- An in-app backup/export tool is required; its exact design and restore procedure remain deferred.
+
+## Resource limits, monitoring, and abuse protection
+
+Application users may share one OS execution identity, so attribution and limits are tracked per authenticated principal in the application:
+
+- Reject zero-byte files.
+- Maximum upload size.
+- Per-principal upload rate limit.
+- Per-principal total byte quota and file-count quota.
+- Archive-wide free-byte and inode monitoring/limits.
+- Stale staging cleanup as part of maintenance.
+
+Limits are enforced before staging/promotion and are deployment-configurable with no numeric defaults; missing required limits cause uploads to be refused with a configuration error. Admin override is available through the CLI.
+
+Monitoring tracks free bytes/inodes, staging bytes/files/age, per-principal usage, quota/rate-limit rejections, failed validations, and pending/recovery state. It provides a CLI status report and records warning-log entries when configurable thresholds are crossed. External alert hooks include both configurable HTTP webhook(s) and email via configured SMTP; hook/email delivery failure is logged and never blocks archive operations. Delivery retry/timeout/throttling details remain deferred.
+
+## Modules and interfaces
+
+Responsibility-aligned modules adopted provisionally:
+
+| Module | Responsibility |
+|---|---|
+| Access Control | Authentication/session (deferred) + authorization against role/category matrix |
+| Query / Catalog | Browse, metadata search, document/version lookup, read orchestration |
+| Ingest | Upload flow: staging, validation calls, version decision, commit, cleanup |
+| Validation | Core metadata/file validation, media sniffing/allowlist, checksum, duplicate check |
+| Version Policy | Coalesce vs new version vs study-material replace vs prune-oldest decision |
+| Storage | Staging and permanent per-document directories, atomic file operations, reads |
+| Metadata Ledger | Single ledger of document/version metadata, version chains, tombstones |
+| File Index | `version_id -> storage_address` mapping |
+| Commit / Recovery | Single-writer lock, atomic commit across storage/ledger/index, recovery |
+| Admin CLI | Whole-document deletion with tombstones, verify/report, recovery options, backup/export/restore |
+| Resource Guard | Per-principal rate/size/byte/file-count limits, archive capacity/inode checks |
+| Monitoring / Alerting | Threshold warnings, CLI status report, HTTP webhook + email alerts |
+| Configuration | Load/validate deployment config; fail closed on missing required settings |
+
+Writes reach Storage, Metadata Ledger, and File Index only through Commit/Recovery under the single-writer lock. Stores are passive and role-agnostic; Access Control runs before any archive operation. Detailed interfaces and failure contracts remain pending deferred failure-semantics deliberation.
 
 ## Repository guide
 
-- `Planning/` — original planning material: the architecture summary and diagrams. This is the authoritative project context for now.
-- [docs/requirements.md](docs/requirements.md) — requirements, invariants, and design guardrails.
-- [docs/decisions.md](docs/decisions.md) — adopted decisions, plus suggestions explicitly not adopted.
-- [docs/open-questions.md](docs/open-questions.md) — unresolved questions.
+- `Planning/` — original planning material: architecture summary and diagrams; historical source context predating later decisions.
+- [docs/requirements.md](docs/requirements.md) — amended requirements, invariants, and design guardrails.
+- [docs/decisions.md](docs/decisions.md) — adopted decisions, amendments, and suggestions not adopted.
+- [docs/open-questions.md](docs/open-questions.md) — deferred and unresolved questions.
 
 ### Next architectural step
 
@@ -192,4 +266,4 @@ Continue from requirements and invariants. For each requirement:
 5. Define interfaces and failure behaviour.
 6. Only then select implementation approaches and technologies.
 
-Do not choose a framework, database, or storage product before the relevant responsibilities and interfaces have been sufficiently defined.
+Do not choose a framework, database, or storage product before the relevant responsibilities and interfaces have been sufficiently defined. Resolve the deferred items in `docs/open-questions.md` before freezing module interfaces.
